@@ -7,23 +7,26 @@ import (
 )
 
 // finishWinLocked 和牌结算。selfDraw=true 为自摸；否则 discarder 为点炮/被抢杠者，
-// winTile 是决定胜负的那张牌（自摸时为刚摸到的牌）。
-func (h *Hub) finishWinLocked(winner int, selfDraw bool, discarder, winTile int, robKong bool) {
+// winTile 是决定胜负的那张牌（自摸时为刚摸到的牌）。返回是否真的结算成功。
+func (h *Hub) finishWinLocked(winner int, selfDraw bool, discarder, winTile int, robKong bool) bool {
 	m := h.match
 	if m == nil || m.Phase != "playing" {
-		return
+		return false
 	}
 	hand := m.Hands[winner]
 	if selfDraw && len(hand)%3 != 2 {
-		return
+		return false
 	}
 	if !selfDraw {
+		if winTile < 0 {
+			return false
+		}
 		// 点炮/抢杠：把那张牌并入临时手牌用于算番
 		hand = append(append([]int{}, hand...), winTile)
 	}
 	if !rules.IsWinning(hand, m.Melds[winner]) {
 		log.Printf("[match #%d] 胡牌校验失败，忽略（座位 %s）", m.ID, seatAt(winner))
-		return
+		return false
 	}
 	ctx := rules.WinContext{
 		SelfDraw:  selfDraw,
@@ -70,6 +73,7 @@ func (h *Hub) finishWinLocked(winner int, selfDraw bool, discarder, winTile int,
 	}
 	h.pendingEvents = append(h.pendingEvents, text)
 	log.Printf("[match #%d] %s", m.ID, text)
+	return true
 }
 
 // finishDrawLocked 流局：荒庄荒杠，本局杠分不计。

@@ -2,6 +2,7 @@ package rules
 
 // 副露类型。
 const (
+	MeldChow    = "chow"    // 吃
 	MeldPong    = "pong"    // 碰
 	MeldKong    = "kong"    // 明杠（别人打出的牌杠）
 	MeldAddKong = "addkong" // 加杠（碰后摸到第四张）

@@ -42,7 +42,19 @@ func Score(concealed []int, melds []Meld, ctx WinContext) ScoreResult {
 
 	// 全部牌（门内 + 副露）的牌种计数，用于花色判断。
 	all := c
+	hasChow := false
 	for _, m := range melds {
+		if m.Type == MeldChow {
+			hasChow = true
+		}
+		if len(m.Tiles) > 0 {
+			for _, t := range m.Tiles {
+				if k := Kind(t); k >= 0 && k < NumKinds {
+					all[k]++
+				}
+			}
+			continue
+		}
 		all[m.Kind] += 3
 	}
 	suits := map[int]bool{}
@@ -59,7 +71,8 @@ func Score(concealed []int, melds []Meld, ctx WinContext) ScoreResult {
 	}
 
 	sevenPairs := len(melds) == 0 && isSevenPairs(c) && !isStandard(c, true)
-	allPung := !sevenPairs && isStandard(c, true)
+	// 碰碰胡：门内全刻子，且副露里没有顺子（吃）
+	allPung := !sevenPairs && !hasChow && isStandard(c, true)
 
 	shape := false
 	switch {

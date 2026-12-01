@@ -169,3 +169,30 @@ func TestRandomHandsNoPanic(t *testing.T) {
 		}
 	}
 }
+
+// TestChowIsNotAllPung 有吃的副露不能算碰碰胡。
+func TestChowIsNotAllPung(t *testing.T) {
+	// 门内：111万 222万 333万 55万（全刻子）；副露：吃 456条
+	concealed := tiles(0, 0, 0, 1, 1, 1, 2, 2, 2, 4, 4)
+	melds := []Meld{{Type: MeldChow, Kind: 12, Tiles: tiles(12, 13, 14)}}
+	if !IsWinning(concealed, melds) {
+		t.Fatal("这手牌应该成和")
+	}
+	res := Score(concealed, melds, WinContext{})
+	for _, it := range res.Items {
+		if it.Name == "碰碰胡" {
+			t.Fatalf("有吃不能算碰碰胡：%+v", res.Items)
+		}
+	}
+	// 把吃换成碰就应该是碰碰胡
+	res2 := Score(concealed, []Meld{{Type: MeldPong, Kind: 12, Tiles: tiles(12, 12, 12)}}, WinContext{})
+	ok := false
+	for _, it := range res2.Items {
+		if it.Name == "碰碰胡" {
+			ok = true
+		}
+	}
+	if !ok {
+		t.Fatalf("全刻子应算碰碰胡：%+v", res2.Items)
+	}
+}

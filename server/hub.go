@@ -587,7 +587,7 @@ func (h *Hub) handPayloadLocked(c *client, now time.Time) []byte {
 
 	hand := m.Hands[mySeat]
 	payload["drawn"] = -1
-	if m.Drawn >= 0 && m.Turn == mySeat {
+	if m.Drawn >= 0 && m.Turn == mySeat && rules.Contains(hand, m.Drawn) {
 		payload["drawn"] = m.Drawn
 	}
 	// 出牌阶段的提示：听牌选项、自摸、暗杠/加杠
@@ -631,7 +631,8 @@ func (h *Hub) selfOptionsLocked(seat int) []string {
 	}
 	hand := m.Hands[seat]
 	opts := make([]string, 0, 4)
-	if len(hand)%3 == 2 {
+	// 吃碰后（Drawn<0）只能打牌，不能自摸也不能杠
+	if m.Drawn >= 0 && len(hand)%3 == 2 {
 		if rules.IsWinning(hand, m.Melds[seat]) {
 			opts = append(opts, "win")
 		}

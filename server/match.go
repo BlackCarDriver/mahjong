@@ -322,7 +322,7 @@ func (h *Hub) maybeStartLocked() bool {
 	h.seq++
 	h.match = &Match{
 		ID: h.seq, Phase: "countdown", Turn: -1, Dealer: h.dealer,
-		Drawn: -1, LastDiscard: -1, DiscardBy: -1, FirstTurn: true,
+		Drawn: -1, LastDiscard: -1, DiscardBy: -1, Winner: -1, FirstTurn: true,
 		SpectatorCards: spectatorCards,
 	}
 	h.armTimerLocked(h.cfg.CountdownSeconds)
@@ -437,6 +437,7 @@ func (h *Hub) beginDealLocked() {
 	m.Claiming = false
 	m.claimSrc = nil
 	m.claims = nil
+	m.Winner = -1
 	m.Result = nil
 	// 投票只对刚开的这一局生效；下一局默认全部勾选“允许观战”。
 	h.allowVotes = [4]bool{true, true, true, true}
@@ -534,11 +535,64 @@ func (h *Hub) openClaimsLocked() {
 		h.advanceTurnLocked(m.DiscardBy)
 		return
 	}
+	h.beginClaimLocked(src, slots)
+}
+
+// beginClaimLocked 开一个抢牌窗口。托管/掉线的座位立刻替他决定，
+// 否则每打一张牌都要白等一个抢牌窗口；全是托管时直接结算。
+func (h *Hub) beginClaimLocked(src *claimSrc, slots []*claimSlot) {
+	m := h.match
+	if m == nil || src == nil || len(slots) == 0 {
+		return
+	}
 	m.Claiming = true
 	m.claimSrc = src
 	m.claims = slots
+	pending := 0
+	for _, slot := range slots {
+		if h.seatIsAutoLocked(slot.Seat) {
+			slot.Action = h.autoClaimActionLocked(slot)
+			continue
+		}
+		pending++
+	}
+	if pending == 0 {
+		h.resolveClaimsLocked()
+		return
+	}
 	h.armTimerLocked(h.cfg.ClaimSeconds)
 	m.ClaimDeadline = m.Deadline
+}
+
+func (h *Hub) seatIsAutoLocked(seat int) bool {
+	if seat < 0 || seat >= 4 {
+		return false
+	}
+	s := h.seats[seat]
+	return s.Nick == "" || s.Auto || !s.Connected
+}
+
+// autoClaimActionLocked 托管时的抢牌决策：能胡就胡，字牌或不破搭子的对子就碰，其余过。
+func (h *Hub) autoClaimActionLocked(slot *claimSlot) string {
+	m := h.match
+	if m == nil || slot == nil {
+		return "pass"
+	}
+	has := func(opt string) bool {
+		for _, o := range slot.Options {
+			if o == opt {
+				return true
+			}
+		}
+		return false
+	}
+	if has("win") {
+		return "win"
+	}
+	if m.claimSrc != nil && has("pong") && rules.ShouldPong(m.Hands[slot.Seat], rules.Kind(m.claimSrc.Tile)) {
+		return "pong"
+	}
+	return "pass"
 }
 
 // claimOptionsLocked 某座位对 tile 的可选动作。
@@ -638,7 +692,8 @@ func (h *Hub) claim(nick, action string, tiles []int) string {
 		h.lock.Unlock()
 		return "已经选过了"
 	}
-	if action != "pass" && action != "win" {
+	if action != "pass" {
+		// 包括 win 在内都必须在服务端算出的可选项里，避免伪造胡牌
 		allowed := false
 		for _, o := range slot.Options {
 			if o == action {
@@ -648,6 +703,9 @@ func (h *Hub) claim(nick, action string, tiles []int) string {
 		}
 		if !allowed {
 			h.lock.Unlock()
+			if action == "win" {
+				return "这张牌胡不了"
+			}
 			return "不能这么打"
 		}
 	}
@@ -706,8 +764,15 @@ func (h *Hub) resolveClaimsLocked() {
 		i := (src.From + step) % 4
 		for _, s := range slots {
 			if s.Seat == i && s.Action == "win" {
-				h.finishWinLocked(i, false, src.From, src.Tile, src.Kind == "robkong")
-				return
+				// 抢杠成功：加杠退回碰，被抢的那张牌归胡牌者
+				if src.Kind == "robkong" && rules.CanWinWith(m.Hands[i], m.Melds[i], src.Tile) {
+					h.downgradeAddKongLocked(src.From, src.Tile)
+				}
+				if h.finishWinLocked(i, false, src.From, src.Tile, src.Kind == "robkong") {
+					return
+				}
+				// 胡牌校验没过：当作放弃，继续走后面的杠碰吃与轮转，避免卡死
+				s.Action = "pass"
 			}
 		}
 	}
@@ -726,7 +791,8 @@ func (h *Hub) resolveClaimsLocked() {
 	}
 	// 全部不要
 	if src.Kind == "robkong" {
-		h.commitKongLocked(src.From, src.Meld, -1)
+		// 没人抢杠：加杠正式成立（副露在开窗时就已经改成加杠了）
+		h.finalizeAddKongLocked(src.From, src.Meld)
 		return
 	}
 	h.advanceTurnLocked(src.From)
@@ -774,7 +840,7 @@ func (h *Hub) applyClaimLocked(src *claimSrc, slot *claimSlot) {
 		all := append([]int{src.Tile}, taken...)
 		sortTiles(all)
 		m.Melds[seat] = append(m.Melds[seat], rules.Meld{
-			Type: "chow", Kind: kind, Tiles: all, From: seatAt(src.From),
+			Type: rules.MeldChow, Kind: kind, Tiles: all, From: seatAt(src.From),
 		})
 		h.takeDiscardLocked(src.From)
 		m.Turn = seat
@@ -816,9 +882,14 @@ func (h *Hub) kong(nick, mode string, kind int) string {
 		return "还没轮到你"
 	}
 	hand := m.Hands[seat]
+	// 吃碰之后必须先打牌，不能再杠；只有摸牌后（含杠上补牌）才允许
+	if m.Drawn < 0 || len(hand)%3 != 2 {
+		h.lock.Unlock()
+		return "打出一张牌后才能继续"
+	}
 	switch mode {
 	case "ankong":
-		if rules.CountKind(hand, kind) < 4 || len(hand)%3 != 2 {
+		if rules.CountKind(hand, kind) < 4 {
 			h.lock.Unlock()
 			return "杠不了这张"
 		}
@@ -841,6 +912,8 @@ func (h *Hub) kong(nick, mode string, kind int) string {
 		meld := m.Melds[seat][idx]
 		meld.Type = rules.MeldAddKong
 		meld.Tiles = append(append([]int{}, meld.Tiles...), one...)
+		// 先把副露改成加杠，手牌与副露张数才对得上（抢杠成功再退回碰）
+		m.Melds[seat][idx] = meld
 		// 抢杠胡：别人可以用这张牌胡
 		var slots []*claimSlot
 		for step := 1; step <= 3; step++ {
@@ -850,33 +923,20 @@ func (h *Hub) kong(nick, mode string, kind int) string {
 			}
 		}
 		if len(slots) > 0 {
-			m.Melds[seat] = append(m.Melds[seat][:idx], m.Melds[seat][idx+1:]...)
-			m.Claiming = true
-			m.claimSrc = &claimSrc{Kind: "robkong", Tile: one[0], From: seat, Meld: meld}
-			m.claims = slots
-			h.armTimerLocked(h.cfg.ClaimSeconds)
-			m.ClaimDeadline = m.Deadline
 			log.Printf("[match #%d] %s 加杠 %s，等待抢杠胡", m.ID, seatAt(seat), rules.KindName(kind))
+			h.beginClaimLocked(&claimSrc{Kind: "robkong", Tile: one[0], From: seat, Meld: meld}, slots)
 			h.lock.Unlock()
 			h.syncAll()
 			return ""
 		}
-		m.Melds[seat][idx] = meld
-		m.Kongs[seat]++
-		h.applyKongDeltasLocked(seat, meld, -1)
-		m.AfterKong = true
-		if !h.drawTileLocked(seat) {
-			// 牌墙已空：drawTileLocked 已按流局结算
-			h.lock.Unlock()
-			h.syncAll()
-			return ""
-		}
-		m.AfterKong = true
+		h.finalizeAddKongLocked(seat, meld)
 	default:
 		h.lock.Unlock()
 		return "不支持的杠法"
 	}
 	log.Printf("[match #%d] %s 杠 %s（%s）", m.ID, seatAt(seat), rules.KindName(kind), mode)
+	h.lock.Unlock()
+	h.syncAll()
 	return ""
 }
 
@@ -895,6 +955,48 @@ func (h *Hub) commitKongLocked(seat int, meld rules.Meld, from int) {
 		return
 	}
 	m.AfterKong = true
+}
+
+// finalizeAddKongLocked 加杠成立（副露已经在 Melds 里）：算杠分并补牌。
+func (h *Hub) finalizeAddKongLocked(seat int, meld rules.Meld) {
+	m := h.match
+	if m == nil {
+		return
+	}
+	m.Kongs[seat]++
+	m.FirstTurn = false
+	h.applyKongDeltasLocked(seat, meld, -1)
+	m.Turn = seat
+	if h.drawTileLocked(seat) {
+		m.AfterKong = true
+	}
+	// drawTileLocked 返回 false 表示牌墙摸完，已按流局结算
+}
+
+// downgradeAddKongLocked 抢杠成功：把加杠退回碰，被抢那张牌交给胡牌者。
+func (h *Hub) downgradeAddKongLocked(seat, tile int) {
+	m := h.match
+	if m == nil || seat < 0 || seat >= 4 {
+		return
+	}
+	for i, meld := range m.Melds[seat] {
+		if meld.Type != rules.MeldAddKong || meld.Kind != rules.Kind(tile) {
+			continue
+		}
+		tiles := make([]int, 0, 3)
+		dropped := false
+		for _, t := range meld.Tiles {
+			if t == tile && !dropped {
+				dropped = true
+				continue
+			}
+			tiles = append(tiles, t)
+		}
+		meld.Type = rules.MeldPong
+		meld.Tiles = tiles
+		m.Melds[seat][i] = meld
+		return
+	}
 }
 
 // applyKongDeltasLocked 杠分先记在 KongRaw 里，整局结算时统一封顶与抽水。
@@ -924,6 +1026,11 @@ func (h *Hub) winSelf(nick string) string {
 		return "还没轮到你"
 	}
 	hand := m.Hands[seat]
+	if m.Drawn < 0 {
+		// 吃碰之后那张牌已经成为副露，只能打牌，不能自摸
+		h.lock.Unlock()
+		return "吃碰后要先打一张牌"
+	}
 	if len(hand)%3 != 2 || !rules.IsWinning(hand, m.Melds[seat]) {
 		h.lock.Unlock()
 		return "手牌还没成胡"
@@ -938,10 +1045,10 @@ func (h *Hub) winSelf(nick string) string {
 func (h *Hub) hint(nick string) {
 	h.lock.Lock()
 	seat := h.controlledSeatLocked(nick)
-	var tile int
+	tile := -1
 	var waits []int
 	m := h.match
-	if m != nil && seat >= 0 && m.Phase == "playing" && m.Turn == seat {
+	if m != nil && seat >= 0 && m.Phase == "playing" && m.Turn == seat && !m.Claiming {
 		hand := m.Hands[seat]
 		if len(hand)%3 == 2 {
 			tile = rules.ChooseDiscard(hand, m.Melds[seat])
@@ -1013,7 +1120,13 @@ func (h *Hub) autoActLocked() {
 	}
 	if m.Claiming {
 		for _, s := range m.claims {
-			if s.Action == "" {
+			if s.Action != "" {
+				continue
+			}
+			// 真人超时视为放弃；托管座位按策略自动决定
+			if h.seatIsAutoLocked(s.Seat) {
+				s.Action = h.autoClaimActionLocked(s)
+			} else {
 				s.Action = "pass"
 			}
 		}
@@ -1025,9 +1138,10 @@ func (h *Hub) autoActLocked() {
 		return
 	}
 	hand := m.Hands[seat]
-	if len(hand)%3 == 2 && rules.IsWinning(hand, m.Melds[seat]) {
-		h.finishWinLocked(seat, true, -1, m.Drawn, false)
-		return
+	if m.Drawn >= 0 && len(hand)%3 == 2 && rules.IsWinning(hand, m.Melds[seat]) {
+		if h.finishWinLocked(seat, true, -1, m.Drawn, false) {
+			return
+		}
 	}
 	if len(hand)%3 != 2 {
 		return
