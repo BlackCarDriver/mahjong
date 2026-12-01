@@ -180,9 +180,9 @@ button {
 #table {
   position: relative;
   min-height: 0;
-  padding: 4px 12px;
+  padding: 2px 8px 8px;
   display: grid;
-  grid-template-columns: minmax(0, 168px) minmax(0, 1fr) minmax(0, 168px);
+  grid-template-columns: minmax(0, 176px) minmax(0, 1fr) minmax(0, 176px);
   grid-template-rows: minmax(0, auto) minmax(0, 1fr);
   grid-template-areas:
     '.    top    .'
@@ -196,8 +196,8 @@ button {
 
 #table-felt {
   position: absolute;
-  /* 顶部留出一条“桌沿”，对家的角色卡压在桌沿外面 */
-  inset: 72px 12px 0;
+  /* 四周留出桌沿：四家的角色卡都摆在桌沿外，余牌也挂在桌沿上 */
+  inset: 76px 106px 6px;
   border-radius: 26px;
   padding: 0;
   overflow: hidden;
@@ -221,19 +221,64 @@ button {
   border: 1px solid rgba(224, 192, 122, 0.1);
 }
 
+/* 桌心罗盘：東南西北 + 虚线圈，压得很淡只当纹理 */
 .felt-mark {
   position: absolute;
   left: 50%;
   top: 50%;
+  width: min(48%, 300px);
+  aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  font-size: 96px;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  color: #e8f5ec;
-  opacity: 0.035;
-  white-space: nowrap;
+  opacity: 0.075;
   pointer-events: none;
   user-select: none;
+}
+
+.felt-mark span {
+  position: absolute;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  color: #eaf6ee;
+}
+
+.fm-n {
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.fm-s {
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+
+.fm-e {
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.fm-w {
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.fm-ring {
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  border: 1px dashed rgba(234, 246, 238, 0.75);
+}
+
+.fm-ring::after {
+  content: '';
+  position: absolute;
+  inset: 26%;
+  transform: rotate(45deg);
+  border: 1px solid rgba(234, 246, 238, 0.6);
 }
 
 /* 每家一个“面”：角色卡 + 牌排（牌排在卡片外，贴着桌边排成一条） */
@@ -261,7 +306,7 @@ button {
 .side.left {
   grid-area: left;
   flex-direction: row;
-  align-self: start;
+  align-self: center;
   justify-self: start;
   max-height: 100%;
 }
@@ -269,7 +314,7 @@ button {
 .side.right {
   grid-area: right;
   flex-direction: row-reverse;
-  align-self: start;
+  align-self: center;
   justify-self: end;
   max-height: 100%;
 }
@@ -320,7 +365,7 @@ button {
   grid-template-rows: minmax(0, auto) minmax(74px, 1fr) minmax(0, auto);
   grid-template-areas:
     '.     rtop   .'
-    'rleft medal  rright'
+    'rleft .      rright'
     '.     rself  .';
   place-items: center;
   align-content: space-between;
@@ -364,12 +409,14 @@ button {
 }
 
 #center-medal {
-  grid-area: medal;
+  position: absolute;
+  left: 16px;
+  top: 4px;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  z-index: 3;
   pointer-events: none;
 }
 
@@ -379,8 +426,8 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 82px;
-  height: 82px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background:
     radial-gradient(circle at 50% 34%, rgba(38, 100, 76, 0.95) 0%, rgba(7, 30, 22, 0.98) 78%);
@@ -401,7 +448,7 @@ button {
 }
 
 .medal-num {
-  font-size: 27px;
+  font-size: 22px;
   font-weight: 800;
   line-height: 1;
   color: #f6e3b0;
@@ -411,9 +458,9 @@ button {
 }
 
 .medal-label {
-  margin-top: 2px;
-  font-size: 9.5px;
-  letter-spacing: 3px;
+  margin-top: 1px;
+  font-size: 9px;
+  letter-spacing: 2px;
   color: #9db9ab;
   padding-left: 3px;
 }
@@ -1005,17 +1052,56 @@ button {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
+/* 左右两家的牌河：一张牌横过来，一列 6 张，牌河往桌心方向长 */
 .river-slot.left .river,
 .river-slot.right .river {
   grid-template-columns: none;
-  grid-template-rows: repeat(3, auto);
+  grid-template-rows: repeat(6, auto);
   grid-auto-flow: column;
+}
+
+.river-slot.right .river {
+  direction: rtl;
+}
+
+/* 对家的牌河倒过来看：从右往左排 */
+.river-slot.top .river {
+  direction: rtl;
 }
 
 /* 牌河里的牌比副露更小一号，四家牌河才都塞得进桌心 */
 .river .tile.mini {
   width: 20px;
   height: 27px;
+}
+
+/* 左右两家的牌横躺，牌面朝自己那边 */
+.river.rot-left .tile.mini,
+.river.rot-right .tile.mini {
+  width: 27px;
+  height: 20px;
+}
+
+.river.rot-left .tile.mini img,
+.river.rot-right .tile.mini img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 27px;
+  border-radius: 3px;
+}
+
+.river.rot-left .tile.mini img {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.river.rot-right .tile.mini img {
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.river.rot-top .tile.mini img {
+  transform: rotate(180deg);
 }
 
 .river.dense .tile.mini {
@@ -2093,6 +2179,9 @@ button.tile:hover:not([disabled]) {
 /* ---------------- 适配 ---------------- */
 
 @media (max-width: 900px) {
+  #table-felt {
+    inset: 70px 92px 6px;
+  }
   #table {
     grid-template-columns: minmax(0, 148px) minmax(0, 1fr) minmax(0, 148px);
     padding: 6px 8px;
@@ -2174,6 +2263,14 @@ button.tile:hover:not([disabled]) {
     grid-template-columns: minmax(0, 96px) minmax(0, 1fr) minmax(0, 96px);
     gap: 4px;
     padding: 4px 10px 84px;
+  }
+  /* 窄屏桌面太窄，角色卡回到桌沿内侧 */
+  #table-felt {
+    inset: 58px 8px 6px;
+  }
+  .side.left,
+  .side.right {
+    align-self: start;
   }
   /* 窄屏上左右家的暗牌太占地方，张数已经有数字了 */
   #tiles-left .tile-backs,

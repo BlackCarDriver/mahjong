@@ -13,6 +13,8 @@ import {
 import { VOICE_ITEMS } from './quickchat.js'
 
 const SEATS = ['a', 'b', 'c', 'd']
+// 牌河朝向：让每家的牌河都顺着自己看牌的方向
+const RIVER_ROT = { self: '', top: 'top', left: 'left', right: 'right' }
 const SEAT_WIND = { a: '东', b: '南', c: '西', d: '北' }
 
 function nextSeat(seat) {
@@ -87,7 +89,12 @@ export class UI {
           </div>
         </header>
         <div id="table">
-          <div id="table-felt"><span class="felt-mark">東南西北</span></div>
+          <div id="table-felt">
+            <div class="felt-mark" aria-hidden="true">
+              <span class="fm-n">東</span><span class="fm-e">南</span><span class="fm-s">西</span><span class="fm-w">北</span>
+              <span class="fm-ring"></span>
+            </div>
+          </div>
           <div class="side top">
             <div id="seat-top" class="seat-slot"></div>
             <div id="tiles-top" class="tile-strip row"></div>
@@ -100,15 +107,15 @@ export class UI {
             <div id="seat-right" class="seat-slot"></div>
             <div id="tiles-right" class="tile-strip col"></div>
           </div>
+          <div id="center-medal">
+            <div class="medal">
+              <span class="medal-num" data-wall>--</span>
+              <span class="medal-label">余牌</span>
+            </div>
+          </div>
           <div id="center-zone">
             <div id="river-top" class="river-slot top"></div>
             <div id="river-left" class="river-slot left"></div>
-            <div id="center-medal">
-              <div class="medal">
-                <span class="medal-num" data-wall>--</span>
-                <span class="medal-label">余牌</span>
-              </div>
-            </div>
             <div id="river-right" class="river-slot right"></div>
             <div id="river-self" class="river-slot self">
               <div id="melds-self"></div>
@@ -418,7 +425,7 @@ export class UI {
       const riverSel = pos === 'self' ? '#self-river' : `#river-${pos}`
       this.paintBlock(
         this.app.querySelector(riverSel),
-        riverHTML(discards, { highlight: !!m && m.lastDiscard?.seat === seat }),
+        riverHTML(discards, { highlight: !!m && m.lastDiscard?.seat === seat, rotate: RIVER_ROT[pos] }),
       )
       if (pos === 'self') {
         this.paintBlock(this.app.querySelector('#melds-self'), meldsHTML(info?.melds))

@@ -98,7 +98,7 @@ export function meldsHTML(melds) {
   return `<div class="melds">${melds.map((m) => meldHTML(m)).join('')}</div>`
 }
 
-/** 牌河：按 13 张一排换行，最后的牌高亮。 */
+/** 牌河：一行 6 张换行，最后的牌高亮。rotate 让牌朝对应玩家的方向。 */
 export function riverHTML(discards, opts = {}) {
   const list = Array.isArray(discards) ? discards : []
   if (!list.length) return ''
@@ -107,7 +107,8 @@ export function riverHTML(discards, opts = {}) {
     .map((id, i) => tileHTML(id, { mini: true, disabled: true, hot: i === last && opts.highlight }))
     .join('')
   const dense = list.length > 20 ? ' dense' : ''
-  return `<div class="river${dense}">${tiles}</div>`
+  const rot = opts.rotate ? ` rot-${opts.rotate}` : ''
+  return `<div class="river${dense}${rot}">${tiles}</div>`
 }
 
 export function waithintHTML(ting) {
