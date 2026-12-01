@@ -88,8 +88,7 @@ export class UI {
           </div>
         </header>
         <div id="table">
-          <div id="table-felt"></div>
-          <div id="wall-info"><span class="wall-label">余牌</span> <b data-wall>--</b></div>
+          <div id="table-felt"><span class="felt-mark">東南西北</span></div>
           <div class="side top">
             <div id="seat-top" class="seat-slot"></div>
             <div id="tiles-top" class="tile-strip row"></div>
@@ -108,13 +107,21 @@ export class UI {
           <div id="center-zone">
             <div id="river-top" class="river-slot top"></div>
             <div id="river-left" class="river-slot left"></div>
-            <div id="center-status"></div>
+            <div id="center-medal">
+              <div class="medal">
+                <span class="medal-num" data-wall>--</span>
+                <span class="medal-label">余牌</span>
+              </div>
+            </div>
             <div id="river-right" class="river-slot right"></div>
-            <div id="river-self" class="river-slot self"></div>
+            <div id="river-self" class="river-slot self">
+              <div id="melds-self"></div>
+              <div id="self-river"></div>
+            </div>
           </div>
         </div>
         <div id="hand-area">
-          <div id="melds-self"></div>
+          <div id="center-status"></div>
           <div id="hand"></div>
           <div id="hand-tips"></div>
         </div>
@@ -399,8 +406,9 @@ export class UI {
     for (const [pos, seat] of Object.entries(map)) {
       const info = this.online.seatAt(seat)
       const discards = info && Array.isArray(info.discards) ? info.discards : []
+      const riverSel = pos === 'self' ? '#self-river' : `#river-${pos}`
       this.paintBlock(
-        this.app.querySelector(`#river-${pos}`),
+        this.app.querySelector(riverSel),
         riverHTML(discards, { highlight: !!m && m.lastDiscard?.seat === seat }),
       )
       if (pos === 'self') {
@@ -489,16 +497,20 @@ export class UI {
             ? 'data-voice="1" role="button" tabindex="0" aria-label="快捷语音"'
             : `data-prop="${seat}" role="button" tabindex="0" aria-label="对 ${escapeHTML(info.nick)} 使用互动道具"`
         }>
+          <span class="turn-ring" aria-hidden="true"></span>
           ${avatarHTML(info, { token: this.online.shell.token, size: 'normal', showFrame: false })}
+          ${info.dealer ? '<span class="dealer-pin">庄</span>' : ''}
           ${bubble}
         </div>
         <div class="seat-copy">
           <div class="seat-name">
-            ${escapeHTML(info.nick)}
-            ${info.dealer ? '<span class="badge dealer">庄</span>' : ''}
+            <span class="nick">${escapeHTML(info.nick)}</span>
             <span class="badge wind">${SEAT_WIND[seat] || ''}</span>
           </div>
-          <div class="seat-meta"><span class="points">${info.points} 分</span><span class="left">${Number(info.tileCount)} 张</span></div>
+          <div class="seat-meta">
+            <span class="points">${info.points}</span><span class="unit">分</span>
+            <span class="tile-count"><i></i>${Number(info.tileCount)}</span>
+          </div>
           <div class="seat-state">${stateBits.join(' · ')}</div>
         </div>
         ${clock}
@@ -610,7 +622,10 @@ export class UI {
     const watching = h.watching || (!!h.seat && h.seat !== mySeat)
     const tiles = [...(h.tiles || [])]
     if (!this.online.match) {
-      el.innerHTML = `<div class="hand-empty">上坐后开始游戏</div>`
+      const seated = this.online.snap?.seated || 0
+      el.innerHTML = `<div class="hand-empty">${
+        mySeat && !watching ? `已上坐 · 等待其他玩家（${seated}/4）` : '上坐后开始游戏'
+      }</div>`
       return
     }
     if (watching) {
@@ -848,6 +863,7 @@ export class UI {
     const rows = (r.players || [])
       .map(
         (p) => `<div class="result-row ${p.seat === mySeat ? 'me' : ''}">
+          ${avatarHTML(p, { token: this.online.shell.token, size: 'tiny', showFrame: false })}
           <span class="rr-name">
             <span class="rr-nick">${escapeHTML(p.nick)}</span>
             <span class="rr-wind">${SEAT_WIND[p.seat] || ''}</span>
@@ -1222,6 +1238,19 @@ export class UI {
       }
       const cd = this.app.querySelector('[data-countdown]')
       if (cd) cd.textContent = Math.max(0, Math.ceil(this.online.countdownSeconds() || this.online.remainingSeconds()))
+
+      // 当前行动者的头像环按剩余时间收缩
+      const m = this.online.match
+      const active = m?.phase === 'playing' ? (m.claiming ? m.claim?.seat : m.turn) : ''
+      const total = m?.claiming
+        ? Number(this.online.snap?.settings?.claimSeconds) || 8
+        : Number(this.online.snap?.settings?.turnSeconds) || 15
+      const pct = Math.max(0, Math.min(100, (sec / total) * 100))
+      for (const card of this.app.querySelectorAll('.seat-card[data-seat]')) {
+        const on = !!active && card.dataset.seat === active
+        card.style.setProperty('--turn-p', on ? String(pct) : '0')
+        card.classList.toggle('counting', on)
+      }
     }
 
     const turnKey = `${this.online.match?.id || 0}:${this.online.match?.turn || ''}:${this.online.match?.claiming ? 1 : 0}`
