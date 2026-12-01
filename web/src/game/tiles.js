@@ -106,7 +106,7 @@ export function riverHTML(discards, opts = {}) {
   const tiles = list
     .map((id, i) => tileHTML(id, { mini: true, disabled: true, hot: i === last && opts.highlight }))
     .join('')
-  const dense = list.length > 18 ? ' dense' : ''
+  const dense = list.length > 20 ? ' dense' : ''
   return `<div class="river${dense}">${tiles}</div>`
 }
 

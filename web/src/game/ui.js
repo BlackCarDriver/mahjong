@@ -101,9 +101,6 @@ export class UI {
             <div id="seat-right" class="seat-slot"></div>
             <div id="tiles-right" class="tile-strip col"></div>
           </div>
-          <div class="side self">
-            <div id="seat-self" class="seat-slot"></div>
-          </div>
           <div id="center-zone">
             <div id="river-top" class="river-slot top"></div>
             <div id="river-left" class="river-slot left"></div>
@@ -121,13 +118,16 @@ export class UI {
           </div>
         </div>
         <div id="hand-area">
+          <div class="side self">
+            <div id="seat-self" class="seat-slot"></div>
+          </div>
           <div id="center-status"></div>
           <div id="hand"></div>
           <div id="hand-tips"></div>
         </div>
         <div id="actions"></div>
-        <div id="chat-panel">
-          <div class="chat-head"><span>聊天</span><button class="icon-btn tiny" data-act="chat-fold" title="收起">⌄</button></div>
+        <div id="chat-panel" class="folded">
+          <div class="chat-head"><span>聊天</span><button class="icon-btn tiny" data-act="chat-fold" title="展开">⌃</button></div>
           <div id="chat-list" class="chat-list"><div class="chat-empty">暂无聊天</div></div>
           <button id="chat-new" class="chat-new" data-act="chat-new">有新消息 ↓</button>
         </div>
@@ -298,9 +298,19 @@ export class UI {
       case 'chat-new':
         this.scrollChatBottom()
         break
-      case 'chat-fold':
-        this.app.querySelector('#chat-panel')?.classList.toggle('folded')
+      case 'chat-fold': {
+        const panel = this.app.querySelector('#chat-panel')
+        if (!panel) break
+        panel.classList.toggle('folded')
+        const folded = panel.classList.contains('folded')
+        const btn = panel.querySelector('[data-act="chat-fold"]')
+        if (btn) {
+          btn.textContent = folded ? '⌃' : '⌄'
+          btn.title = folded ? '展开' : '收起'
+        }
+        if (!folded) this.scrollChatBottom()
         break
+      }
       case 'hint':
         this.online.requestHint()
         break
