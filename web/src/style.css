@@ -1159,8 +1159,9 @@ button.tile:hover:not([disabled]) {
 
 #hand {
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
   min-height: 70px;
 }
 
@@ -2054,8 +2055,21 @@ button.tile:hover:not([disabled]) {
 
 @media (max-width: 520px) {
   #table {
-    grid-template-columns: minmax(0, 104px) minmax(0, 1fr) minmax(0, 104px);
+    grid-template-columns: minmax(0, 96px) minmax(0, 1fr) minmax(0, 96px);
     gap: 4px;
+    padding: 4px 10px 84px;
+  }
+  /* 窄屏上左右家的暗牌太占地方，张数已经有数字了 */
+  #tiles-left .tile-backs,
+  #tiles-right .tile-backs {
+    display: none;
+  }
+  .side.self {
+    left: 10px;
+    bottom: 4px;
+  }
+  .strip-inner {
+    padding: 3px 4px;
   }
   .side.left .seat-slot,
   .side.right .seat-slot {
