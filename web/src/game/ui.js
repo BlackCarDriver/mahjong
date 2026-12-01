@@ -80,9 +80,8 @@ export class UI {
       <div id="game">
         <div id="impact-flash"></div>
         <header id="topbar">
-          <div class="brand"><span class="brand-mark">🀄</span><span class="brand-text">麻将</span></div>
-          <span id="conn" class="conn">未连接</span>
           <div class="top-actions">
+            <span id="conn" class="conn">未连接</span>
             <button class="icon-btn" data-act="board" title="排行榜">🏆</button>
             <button class="icon-btn" id="mute-btn" data-act="mute" title="音效">🔊</button>
             <button class="icon-btn" data-act="fullscreen" title="全屏">⛶</button>
@@ -91,13 +90,31 @@ export class UI {
         <div id="table">
           <div id="table-felt"></div>
           <div id="wall-info"><span class="wall-label">余牌</span> <b data-wall>--</b></div>
-          <div id="center-status"></div>
-          <div id="seat-top" class="seat-slot top"></div>
-          <div id="seat-left" class="seat-slot left"></div>
-          <div id="seat-right" class="seat-slot right"></div>
-          <div id="seat-self" class="seat-slot self"></div>
+          <div class="side top">
+            <div id="seat-top" class="seat-slot"></div>
+            <div id="tiles-top" class="tile-strip row"></div>
+          </div>
+          <div class="side left">
+            <div id="seat-left" class="seat-slot"></div>
+            <div id="tiles-left" class="tile-strip col"></div>
+          </div>
+          <div class="side right">
+            <div id="seat-right" class="seat-slot"></div>
+            <div id="tiles-right" class="tile-strip col"></div>
+          </div>
+          <div class="side self">
+            <div id="seat-self" class="seat-slot"></div>
+          </div>
+          <div id="center-zone">
+            <div id="river-top" class="river-slot top"></div>
+            <div id="river-left" class="river-slot left"></div>
+            <div id="center-status"></div>
+            <div id="river-right" class="river-slot right"></div>
+            <div id="river-self" class="river-slot self"></div>
+          </div>
         </div>
         <div id="hand-area">
+          <div id="melds-self"></div>
           <div id="hand"></div>
           <div id="hand-tips"></div>
         </div>
@@ -323,6 +340,7 @@ export class UI {
     if (this.selected >= 0 && !(this.online.hand.tiles || []).includes(this.selected)) this.selected = -1
     this.renderTop()
     this.renderSeats()
+    this.renderTableTiles()
     this.renderCenter()
     this.renderHand()
     this.renderHandTips()
@@ -368,6 +386,62 @@ export class UI {
     }
   }
 
+  /** 牌河与各家的牌排：都画在角色卡片外面（牌河贴桌心，牌排贴桌边）。 */
+  renderTableTiles() {
+    const view = this.viewSeat()
+    const map = {
+      self: view,
+      right: nextSeat(view),
+      top: nextSeat(nextSeat(view)),
+      left: prevSeat(view),
+    }
+    const m = this.online.match
+    for (const [pos, seat] of Object.entries(map)) {
+      const info = this.online.seatAt(seat)
+      const discards = info && Array.isArray(info.discards) ? info.discards : []
+      this.paintBlock(
+        this.app.querySelector(`#river-${pos}`),
+        riverHTML(discards, { highlight: !!m && m.lastDiscard?.seat === seat }),
+      )
+      if (pos === 'self') {
+        this.paintBlock(this.app.querySelector('#melds-self'), meldsHTML(info?.melds))
+        continue
+      }
+      this.paintBlock(this.app.querySelector(`#tiles-${pos}`), this.tileStripHTML(seat, info, pos))
+    }
+  }
+
+  /** 某一家的牌排：副露 + 手里还没打出的牌（结算后摊开）。 */
+  tileStripHTML(seat, info, pos) {
+    if (!info) return ''
+    const m = this.online.match
+    const finalHand =
+      m?.phase === 'over' && Array.isArray(m.result?.players)
+        ? (m.result.players.find((p) => p.seat === seat)?.hand || []).slice()
+        : []
+    let backs = ''
+    if (finalHand.length) {
+      backs = `<div class="tile-backs revealed" aria-label="剩余手牌">${this.sortTiles(finalHand)
+        .map((id) => tileHTML(id, { mini: true, disabled: true }))
+        .join('')}</div>`
+    } else if (Number(info.tileCount) > 0) {
+      backs = `<div class="tile-backs" aria-hidden="true">${Array.from(
+        { length: Math.min(Number(info.tileCount), 14) },
+        () => backHTML({ mini: true }),
+      ).join('')}</div>`
+    }
+    const melds = meldsHTML(info.melds)
+    if (!melds && !backs) return ''
+    return `<div class="strip-inner ${pos}">${backs}${melds}</div>`
+  }
+
+  paintBlock(el, html) {
+    if (!el) return
+    if (el._html === html) return
+    el._html = html
+    el.innerHTML = html
+  }
+
   paintSeat(el, seat, pos) {
     if (!el) return
     const html = this.seatCard(seat, pos)
@@ -407,25 +481,6 @@ export class UI {
     else if (info.auto) stateBits.push('托管中')
     if (info.ready && (!m || m.phase === 'over' || m.phase === 'countdown')) stateBits.push('已准备')
     const bubble = this.bubbleHTML(this.online.bubbleFor(seat))
-    const melds = meldsHTML(info.melds)
-    const discards = Array.isArray(info.discards) ? info.discards : []
-    const river = riverHTML(discards, { highlight: !!m && m.lastDiscard?.seat === seat })
-    // 结算后摊牌：展示每家剩下的手牌，方便复盘子
-    const finalHand =
-      m?.phase === 'over' && Array.isArray(m.result?.players)
-        ? (m.result.players.find((p) => p.seat === seat)?.hand || []).slice()
-        : []
-    let backs = ''
-    if (pos !== 'self' && finalHand.length) {
-      backs = `<div class="tile-backs revealed" aria-label="剩余手牌">${this.sortTiles(finalHand)
-        .map((id) => tileHTML(id, { mini: true, disabled: true }))
-        .join('')}</div>`
-    } else if (pos !== 'self' && Number(info.tileCount) > 0) {
-      backs = `<div class="tile-backs" aria-hidden="true">${Array.from(
-        { length: Math.min(Number(info.tileCount), 14) },
-        () => backHTML({ mini: true }),
-      ).join('')}</div>`
-    }
     const clock = isTurn ? `<div class="clock" data-clock><span class="clock-num"></span><span class="clock-sec">s</span></div>` : ''
     return `<div class="${classes}" data-seat="${seat}" ${watch}>
       <div class="seat-head">
@@ -448,8 +503,6 @@ export class UI {
         </div>
         ${clock}
       </div>
-      ${melds}
-      ${river || backs ? `<div class="table-grid">${river}${backs}</div>` : ''}
       ${this.audienceHTML(seat)}
     </div>`
   }
