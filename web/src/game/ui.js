@@ -65,7 +65,6 @@ export class UI {
     this.lastBubbleCheck = 0
     this._menuOutside = null
     this.avatarMenuKey = ''
-    this._shakeTimer = null
     this._dealRevealTimer = null
     this.dealRevealUntil = 0
   }
@@ -751,9 +750,6 @@ export class UI {
           m.claiming ? '决定吃碰杠胡' : '出牌'
         }…</span>`)
       }
-      if (myInfo && (this.online.isMyTurn() || claim)) {
-        parts.push(`<div class="clock big" data-clock><span class="clock-num"></span><span class="clock-sec">s</span></div>`)
-      }
     } else if (m.phase === 'over') {
       if (this.online.resultDismissed) parts.push(`<button class="btn ghost" data-act="show-result">查看结果</button>`)
       const ready = !!this.online.snap?.seats?.[mySeat]?.ready
@@ -1023,14 +1019,17 @@ export class UI {
         break
       case 'meld': {
         const type = data?.meld?.type
+        const seat = data?.seat || ''
         if (type === 'kong' || type === 'ankong' || type === 'addkong') {
           this.audio.play('kong')
-          this.impact('kong')
+          this.burst(seat, 'kong')
+          this.flashImpact(0.32)
         } else if (type === 'pong') {
           this.audio.play('pong')
-          this.shake('pong')
+          this.burst(seat, 'pong')
         } else {
           this.audio.play('chow')
+          this.burst(seat, 'chow')
         }
         break
       }
@@ -1068,26 +1067,6 @@ export class UI {
     if (!el) return
     el.classList.add(cls)
     setTimeout(() => el.classList.remove(cls), ms)
-  }
-
-  shake(kind = 'pong') {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const el = this.app.querySelector('#game')
-    if (!el) return
-    el.classList.remove('shake-table')
-    void el.offsetWidth
-    el.classList.add('shake-table')
-    clearTimeout(this._shakeTimer)
-    this._shakeTimer = setTimeout(() => el.classList.remove('shake-table'), kind === 'kong' ? 420 : 280)
-  }
-
-  impact(kind = 'kong') {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      this.flashImpact(0.2)
-      return
-    }
-    this.shake(kind)
-    this.flashImpact(kind === 'kong' ? 0.42 : 0.28)
   }
 
   flashImpact(strength = 0.3) {
