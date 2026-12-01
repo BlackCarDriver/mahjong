@@ -281,3 +281,38 @@ func TestHandPayloadHidesOthers(t *testing.T) {
 func timeNow() time.Time { return time.Now() }
 
 func jsonUnmarshal(data []byte, v interface{}) error { return json.Unmarshal(data, v) }
+
+// TestAddKongEmptyWall 加杠后牌墙已空时应正常流局，而不是卡住（锁未释放会死锁）。
+func TestAddKongEmptyWall(t *testing.T) {
+	h := newTestHub(t)
+	join(t, h, "甲", SeatA)
+	join(t, h, "乙", SeatB)
+	join(t, h, "丙", SeatC)
+	join(t, h, "丁", SeatD)
+	for _, nick := range []string{"甲", "乙", "丙", "丁"} {
+		if err := h.setReady(nick, true); err != "" {
+			t.Fatalf("准备失败: %s", err)
+		}
+	}
+	h.lock.Lock()
+	if h.match.Timer != nil {
+		h.match.Timer.Stop()
+	}
+	h.beginDealLocked()
+	m := h.match
+	// 座位 a 碰过一万，手里还有一张一万；牌墙清空
+	m.Turn = 0
+	m.Melds[0] = []rules.Meld{{Type: rules.MeldPong, Kind: 0, Tiles: tilesOf(0, 0, 0)}}
+	m.Hands[0] = tilesOf(0, 4, 5, 6, 9, 10, 11, 13, 14, 15, 18, 19, 20, 21)
+	m.Wall = nil
+	h.lock.Unlock()
+
+	if errText := h.kong("甲", "addkong", 0); errText != "" {
+		t.Fatalf("加杠被拒：%s", errText)
+	}
+	h.lock.Lock()
+	defer h.lock.Unlock()
+	if h.match.Phase != "over" || h.match.Result == nil || h.match.Result.WinKind != "draw" {
+		t.Fatalf("牌墙空时应流局，得到 phase=%s", h.match.Phase)
+	}
+}

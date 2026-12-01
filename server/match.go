@@ -866,10 +866,14 @@ func (h *Hub) kong(nick, mode string, kind int) string {
 		h.applyKongDeltasLocked(seat, meld, -1)
 		m.AfterKong = true
 		if !h.drawTileLocked(seat) {
+			// 牌墙已空：drawTileLocked 已按流局结算
+			h.lock.Unlock()
+			h.syncAll()
 			return ""
 		}
 		m.AfterKong = true
 	default:
+		h.lock.Unlock()
 		return "不支持的杠法"
 	}
 	log.Printf("[match #%d] %s 杠 %s（%s）", m.ID, seatAt(seat), rules.KindName(kind), mode)
