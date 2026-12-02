@@ -1071,15 +1071,15 @@ button {
 
 /* 牌河里的牌比副露更小一号，四家牌河才都塞得进桌心 */
 .river .tile.mini {
-  width: 20px;
-  height: 27px;
+  width: 23px;
+  height: 31px;
 }
 
 /* 左右两家的牌横躺，牌面朝自己那边 */
 .river.rot-left .tile.mini,
 .river.rot-right .tile.mini {
-  width: 27px;
-  height: 20px;
+  width: 31px;
+  height: 23px;
 }
 
 .river.rot-left .tile.mini img,
@@ -1087,9 +1087,8 @@ button {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 20px;
-  height: 27px;
-  border-radius: 3px;
+  width: 23px;
+  height: 31px;
 }
 
 .river.rot-left .tile.mini img {
@@ -1105,8 +1104,8 @@ button {
 }
 
 .river.dense .tile.mini {
-  width: 18px;
-  height: 24px;
+  width: 20px;
+  height: 27px;
 }
 
 .river .tile.mini img {
@@ -1134,8 +1133,8 @@ button {
 
 #tiles-left .tile-backs .tile,
 #tiles-right .tile-backs .tile {
-  width: 27px;
-  height: 20px;
+  width: 30px;
+  height: 22px;
 }
 
 #tiles-left .tile-backs .tile img,
@@ -1143,8 +1142,8 @@ button {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 20px;
-  height: 27px;
+  width: 22px;
+  height: 30px;
   transform: translate(-50%, -50%) rotate(90deg);
   border-radius: 3px;
 }
@@ -1241,13 +1240,17 @@ button {
 .tile {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   padding: 0;
-  border: none;
-  background: none;
-  border-radius: 6px;
+  border: 1px solid #a9a698;
+  background: #fff;
+  border-radius: 5px;
   width: 34px;
   height: 48px;
+  overflow: hidden;
+  box-shadow: 0 2px 0 #7d7a6b, 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 0 3px rgba(0, 0, 0, 0.08);
   transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -1256,28 +1259,35 @@ button {
   width: 100%;
   height: 100%;
   display: block;
-  border-radius: 6px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
   pointer-events: none;
+}
+
+.tile.back {
+  border-color: #173f2a;
+  background: #2f7f52;
+  box-shadow: 0 2px 0 #123423, 0 3px 7px rgba(0, 0, 0, 0.42);
 }
 
 .tile.small {
   width: 28px;
   height: 39px;
+  border-radius: 4px;
+  box-shadow: 0 1px 0 #7d7a6b, 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
 .tile.mini {
-  width: 24px;
-  height: 33px;
+  width: 26px;
+  height: 35px;
+  border-radius: 4px;
+  box-shadow: 0 1px 0 #7d7a6b, 0 2px 4px rgba(0, 0, 0, 0.38);
 }
 
-.tile.mini img {
-  border-radius: 3px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+.tile.mini.back {
+  box-shadow: 0 1px 0 #10301f, 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
-.tile.hot img {
-  box-shadow: 0 0 0 2px #f6e3b0, 0 0 16px rgba(246, 227, 176, 0.85);
+.tile.hot {
+  box-shadow: 0 0 0 2px #ffd54f, 0 1px 0 #7d7a6b, 0 0 14px rgba(255, 213, 79, 0.6);
 }
 
 .river .tile.hot {
@@ -1375,20 +1385,17 @@ button.tile:hover:not([disabled]) {
 }
 
 .hand-cards .tile {
-  width: 42px;
-  height: 59px;
+  width: 44px;
+  height: 61px;
   margin-top: 4px;
 }
 
 .hand-cards .tile.selected {
   transform: translateY(-12px);
-  box-shadow: 0 0 0 2px #f6e3b0, 0 10px 20px rgba(0, 0, 0, 0.55);
-  border-radius: 7px;
+  box-shadow: 0 0 0 2px #f6e3b0, 0 2px 0 #7d7a6b, 0 10px 20px rgba(0, 0, 0, 0.55);
 }
 
-.hand-cards .tile.selected img {
-  filter: brightness(1.08);
-}
+
 
 .hand-cards.can-play .tile:not(.selected):hover {
   transform: translateY(-6px);
@@ -2277,6 +2284,21 @@ button.tile:hover:not([disabled]) {
   #tiles-right .tile-backs {
     display: none;
   }
+  #hand {
+    min-height: 56px;
+  }
+  #hand-tips {
+    min-height: 13px;
+    font-size: 10px;
+  }
+  #actions {
+    min-height: 32px;
+    padding: 2px 8px calc(4px + env(safe-area-inset-bottom));
+  }
+  .btn {
+    padding: 5px 12px;
+    font-size: 11.5px;
+  }
   /* 窄屏上自己的信息条改成横条排在牌桌下方，避免和手牌重叠 */
   .side.self {
     position: static;
@@ -2290,11 +2312,20 @@ button.tile:hover:not([disabled]) {
     max-width: none;
   }
   .side.self .seat-card {
-    padding: 5px 8px;
+    padding: 3px 8px;
   }
   .side.self > .seat-slot > .seat-head .avatar {
-    width: 40px;
-    height: 40px;
+    width: 32px;
+    height: 32px;
+  }
+  .side.self .seat-name {
+    font-size: 12px;
+  }
+  .side.self .seat-meta .points {
+    font-size: 12px;
+  }
+  .side.self .seat-state {
+    display: none;
   }
   .side.self .spectator-bar {
     display: none;
@@ -2324,8 +2355,11 @@ button.tile:hover:not([disabled]) {
     padding: 7px 8px 5px;
   }
   .hand-cards .tile {
-    width: 24px;
-    height: 34px;
+    width: 23px;
+    height: 32px;
+  }
+  .hand-cards {
+    padding: 5px 8px 3px;
   }
   .tile.mini {
     width: 13px;

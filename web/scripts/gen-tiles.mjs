@@ -1,3 +1,6 @@
+// ⚠️ 已弃用：web/public/tiles/ 现在使用一套外部矢量牌面（2026-11-30 导入），
+// 本脚本生成的是最早的占位牌面，运行会覆盖正式牌面，除非确实要退回占位图否则不要执行。
+//
 // 生成 34 种麻将牌 + 牌背的 SVG，输出到 web/public/tiles/。
 // 纯手写图形，不依赖外部字体或图片，构建后即可离线使用。
 import { mkdirSync, writeFileSync } from 'node:fs'

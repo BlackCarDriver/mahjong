@@ -15,7 +15,7 @@ server/                 Go 服务（牌局权威、积分、桥接）
 web/                    Vite 前端（构建产物由 Go 直接托管）
   src/net/              聊天室外壳桥接 + WebSocket
   src/game/             牌桌 UI、牌面素材、音效
-  scripts/gen-tiles.mjs 生成 34 张牌面 + 牌背 SVG
+  public/tiles/ 34 张牌面 + 牌背 SVG（矢量图，见下）
 tools/dev-token.mjs     本地造 JWT，方便四开调试
 docs/                   规则与联机协议
 ```
@@ -54,7 +54,7 @@ bash shell/stop.sh
 ```bash
 cd server && go test ./...   # 规则 + 对局流程测试
 cd web && npm run build      # 前端构建
-cd web && node scripts/gen-tiles.mjs   # 重新生成牌面贴图
+cd web && node scripts/gen-tiles.mjs   # 生成早期占位牌面（现已改用 public/tiles 里的矢量牌面，勿覆盖）
 ```
 
 ## 一句设计说明
