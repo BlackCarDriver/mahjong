@@ -5,7 +5,7 @@ export function kindOf(id) {
   return Math.floor(Number(id) / 4)
 }
 
-export const TILE_BACK = withBase('/tiles/back.svg')
+export const TILE_BACK = withBase('/images/tile-back.jpg')
 
 export function tileImage(id) {
   return withBase(`/tiles/${kindOf(id)}.svg`)

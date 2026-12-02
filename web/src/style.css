@@ -213,6 +213,20 @@ button {
   pointer-events: none;
 }
 
+/* 真实绒布纹理（图片由 JS 以 withBase 写好，兼容子路径部署） */
+#table-felt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: var(--felt-tex, none);
+  background-size: 300px 300px;
+  background-repeat: repeat;
+  opacity: 0.62;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
 #table-felt::after {
   content: '';
   position: absolute;
@@ -221,64 +235,59 @@ button {
   border: 1px solid rgba(224, 192, 122, 0.1);
 }
 
-/* 桌心罗盘：東南西北 + 虚线圈，压得很淡只当纹理 */
+/* 桌心罗盘：金色回纹纹章 + 東南西北，压得很淡只当纹理 */
 .felt-mark {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(48%, 300px);
+  width: min(46%, 300px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  opacity: 0.075;
+  opacity: 0.16;
   pointer-events: none;
   user-select: none;
 }
 
+.felt-emblem {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .felt-mark span {
   position: absolute;
-  font-size: 30px;
+  font-size: 19px;
   font-weight: 700;
   line-height: 1;
-  color: #eaf6ee;
+  color: #f4e6bd;
+  text-shadow: 0 0 10px rgba(0, 0, 0, 0.45);
 }
 
 .fm-n {
   left: 50%;
-  top: 0;
+  top: 21%;
   transform: translateX(-50%);
 }
 
 .fm-s {
   left: 50%;
-  bottom: 0;
+  bottom: 21%;
   transform: translateX(-50%);
 }
 
 .fm-e {
-  right: 0;
+  right: 21%;
   top: 50%;
   transform: translateY(-50%);
 }
 
 .fm-w {
-  left: 0;
+  left: 21%;
   top: 50%;
   transform: translateY(-50%);
-}
-
-.fm-ring {
-  position: absolute;
-  inset: 22%;
-  border-radius: 50%;
-  border: 1px dashed rgba(234, 246, 238, 0.75);
-}
-
-.fm-ring::after {
-  content: '';
-  position: absolute;
-  inset: 26%;
-  transform: rotate(45deg);
-  border: 1px solid rgba(234, 246, 238, 0.6);
 }
 
 /* 每家一个“面”：角色卡 + 牌排（牌排在卡片外，贴着桌边排成一条） */
@@ -1264,8 +1273,13 @@ button {
 
 .tile.back {
   border-color: #173f2a;
-  background: #2f7f52;
+  background: #215f3d;
   box-shadow: 0 2px 0 #123423, 0 3px 7px rgba(0, 0, 0, 0.42);
+}
+
+/* 牌背图案压淡一点，小尺寸下才不会糊成一团 */
+.tile.back img {
+  opacity: 0.82;
 }
 
 .tile.small {
@@ -1658,6 +1672,34 @@ button.tile:hover:not([disabled]) {
   top: 0;
   height: 1px;
   background: linear-gradient(90deg, transparent, rgba(246, 227, 176, 0.75), transparent);
+}
+
+.result-stamp {
+  position: absolute;
+  top: 46px;
+  right: 16px;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  opacity: 0.92;
+  transform: rotate(-10deg);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.4));
+  animation: stampIn 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  pointer-events: none;
+}
+
+@keyframes stampIn {
+  0% {
+    opacity: 0;
+    transform: rotate(-10deg) scale(1.7);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.92;
+    transform: rotate(-10deg) scale(1);
+  }
 }
 
 @keyframes panelIn {
@@ -2440,7 +2482,8 @@ button.tile:hover:not([disabled]) {
   .seat-card.turn::before,
   .fx-fly,
   .avatar-host.fx-hit,
-  .seat-burst {
+  .seat-burst,
+  .result-stamp {
     animation: none !important;
   }
 }

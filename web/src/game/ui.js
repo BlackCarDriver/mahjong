@@ -11,6 +11,7 @@ import {
   tileName,
 } from './tiles.js'
 import { VOICE_ITEMS } from './quickchat.js'
+import { withBase } from '../net/base.js'
 
 const SEATS = ['a', 'b', 'c', 'd']
 // 牌河朝向：让每家的牌河都顺着自己看牌的方向
@@ -91,8 +92,8 @@ export class UI {
         <div id="table">
           <div id="table-felt">
             <div class="felt-mark" aria-hidden="true">
+              <img class="felt-emblem" src="${withBase('/images/table-emblem.webp')}" alt="" draggable="false" />
               <span class="fm-n">東</span><span class="fm-e">南</span><span class="fm-s">西</span><span class="fm-w">北</span>
-              <span class="fm-ring"></span>
             </div>
           </div>
           <div class="side top">
@@ -142,6 +143,9 @@ export class UI {
       </div>
     `
     this.mounted = true
+    this.app
+      .querySelector('#table-felt')
+      ?.style.setProperty('--felt-tex', `url("${withBase('/images/felt.jpg')}")`)
     this.bind()
     this.render()
   }
@@ -897,9 +901,14 @@ export class UI {
     const myReady = !!mySeat && !!this.online.snap?.seats?.[mySeat]?.ready
     const kindLabel =
       r.winKind === 'zimo' ? '自摸' : r.winKind === 'robkong' ? '抢杠胡' : r.winKind === 'draw' ? '流局' : '点炮'
+    const stamp =
+      r.winKind === 'draw'
+        ? ''
+        : `<img class="result-stamp" src="${withBase('/images/stamp-win.webp')}" alt="胡" draggable="false" />`
     return `<div class="modal-mask">
       <div class="panel result-panel">
         <button class="icon-btn result-close" data-act="dismiss-result" title="关闭">✕</button>
+        ${stamp}
         <div class="result-title ${titleClass}">${escapeHTML(title)}</div>
         <div class="result-sub">
           <span class="kind-tag">${kindLabel}</span>
